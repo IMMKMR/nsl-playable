@@ -2,7 +2,7 @@
 
 ## Tractor Rush
 
-Open tractor.html or the bundled tractor_playable.html. For camera mode, use HTTPS or localhost with internet access for the MediaPipe face detector and model. Face the camera upright at the countdown. Tilt toward either shoulder to select one of two lanes. Straightening holds the current lane. When tracking is lost the ride waits. Tap a lane or use the arrow keys to switch to manual steering.
+Open tractor.html or the bundled tractor_playable.html. For camera mode, use HTTPS or localhost with internet access for the MediaPipe face detector and model. Face the camera upright at the countdown. Tilt toward either shoulder to select one of two lanes. Straightening holds the current lane. Taps and arrow keys work alongside tracking. If you tap while tilted, straighten before tilting that way again. When tracking is lost the ride waits and offers a button to continue without the camera.
 
 Collect all six distinct packs and survive the full field. Three collisions end the ride. Each new pack earns 100 points, each new gold USP coin earns 150 and repeats earn 25. The second half provides another chance at each pickup. Camera images stay in the browser and are excluded from the scorecard.
 

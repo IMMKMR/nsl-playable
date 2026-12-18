@@ -89,9 +89,11 @@ $('camera').onclick=async()=>{
  }catch{if(id===attempt)fallback()}
 }
 $('touch').onclick=()=>{release();sound();start()}
+let heldTilt=0
 function tilt(a){
- // A straight head holds the current lane. Cross the opposite threshold to switch.
- if(Math.abs(a)>.135)return Math.sign(a)
+ // A held tilt must not undo a tap. Re-arm after straightening or tilting the other way.
+ if(Math.abs(a)<.05||Math.sign(a)!==heldTilt)heldTilt=0
+ if(!heldTilt&&Math.abs(a)>.095)return Math.sign(a)
  return lane
 }
 function lockFace(source,eyes,now){
@@ -121,7 +123,7 @@ function lockFace(source,eyes,now){
  neutral=steady?neutral*.8+roll*.2:roll
  steady++
  }
- if(steady>=9){angle=0;mode='run'}
+ if(steady>=9){angle=heldTilt=0;mode='run'}
  }
  angle+=(roll-neutral-angle)*(1-Math.exp(-elapsed/62))
  if(mode==='run')steer(tilt(angle))
@@ -218,8 +220,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='ru
 addEventListener('pagehide',()=>{release();if(mode!=='home'&&mode!=='end')mode='paused'})
 function manual(n){
  if(!['run','align'].includes(mode))return
- if(stream){release();mode='run'}
+ if(stream)heldTilt=Math.abs(angle)>.05?Math.sign(angle):0
  steer(n<0?-1:1)
+}
+$('touchOnly').onclick=()=>{
+ if(mode!=='align')return
+ release()
+ mode='run'
+ angle=heldTilt=0
 }
 canvas.onpointerdown=e=>manual(e.offsetX<canvas.clientWidth/2?-1:1)
 onkeydown=e=>{
@@ -400,6 +408,7 @@ function frame(now){
  try{track(now)}catch{release();mode='run';message='Tracking stopped. Tap a lane.';until=time+3}
  }
  const lost=mode==='align'
+ $('touchOnly').hidden=!lost
  if(mode==='coast'){
  time+=dt
  if(time>=until-.59){
@@ -429,12 +438,12 @@ function frame(now){
  if(time<0||mode==='paused'||lost){
  rect(28,412,344,109,'#113e30f2',20)
  text(mode==='paused'?'Paused':lost?(face?'Hold still':'Face the camera'):Math.ceil(-time),200,461,34)
- text(mode==='paused'?'Tap ▶ to resume':lost?'Look straight or tap for touch controls':stream?'Tilt to switch • Straight to stay':'Tap left or right',200,496,16)
+ text(mode==='paused'?'Tap ▶ to resume':lost?'Hold still to lock your face':stream?'Tilt or tap to switch lanes':'Tap left or right',200,496,16)
  }
  write('pts',score+' pts · '+found.size+'/6 packs')
  write('speed',time<rows[7].at?'1 · Easy':time<rows[15].at?'2 · Fast':'3 · Rush')
  write('life','♥'.repeat(life)+'  '+Math.max(0,Math.ceil(rows.at(-1).at-Math.max(0,time)))+'s')
- write('msg',lost?'Centre your face and look straight':stream&&time<0?'Face locked ✓':time<until?message:stream?'Tilt to steer · Tap for touch mode':'Choose a lane · '+coins.size+' / 6 USPs')
+ write('msg',lost?'Centre your face and look straight':stream&&time<0?'Face locked ✓':time<until?message:stream?'Tilt or tap to steer':'Choose a lane · '+coins.size+' / 6 USPs')
 }
 requestAnimationFrame(frame)
 

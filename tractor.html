@@ -39,11 +39,13 @@ button{border-radius:40px;padding:12px 22px;background:#ffcd46;font-weight:800;b
 #playerSlot{width:100%}
 #player{font:600 16px system-ui;color:#123e2c;background:white;border:1px solid #9cad91;text-align:center;width:88%;padding:9px;border-radius:12px}
 @media(max-height:760px){#packs{display:none}}
+#touchOnly{position:absolute;top:71%;left:50%;transform:translateX(-50%);white-space:nowrap}
 </style>
 <main>
 <canvas id="field" width="800" height="1520" aria-label="Two lanes. Tap left or right or use the arrow keys."></canvas>
 <div id="hud" hidden><span id="pts"></span><span id="life"></span><button id="mute">♫ On</button><button id="pause">Ⅱ</button><span id="speed"></span></div>
 <div id="msg" role="status"></div>
+<button id="touchOnly" hidden>Turn off camera and use touch</button>
 <section id="home">
 <div id="intro"><img src="assets/logo.webp" alt="Nuziveedu Seeds"><h1>Tractor Rush</h1></div>
 <div id="menu">
