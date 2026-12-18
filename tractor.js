@@ -17,6 +17,9 @@ portrait.height=200
 const portraitCtx=portrait.getContext('2d')
 let steady=0,videoStamp=-1,interval=42,turn=0
 const offset=86
+const hazards=new Image()
+hazards.src='assets/hazards.webp'
+const hazardNames=['Wilt','Leaf spot','Fruit rot','Cob rot']
 function steer(side){
  if(lane!==side)turn=1
  lane=side
@@ -162,7 +165,7 @@ function start(){
  for(let n=0;n<24;n++){
  const safe=[-1,1,1,-1,1,-1,-1,1,-1,1,1,-1][n%12]*flip*(n<12?1:-1)
  rows.push({at:2.3+n*1.65,safe,id:order[Math.floor(n/2)%6],coin:n%2===1,
- bad:[-safe],done:false})
+ bad:[-safe],hazard:n%4,done:false})
  }
  tone(523)
 }
@@ -186,7 +189,7 @@ function resolve(row){
  life--
  hit=.35
  tone(125,.38,.12)
- message=(row.coin?'Crop disease':'Wilted crop')+'  −1 life'
+ message=hazardNames[row.hazard]+'  −1 life'
  }else if(pos===row.safe){
  const set=row.coin?coins:found
  const gain=set.has(row.id)?25:row.coin?150:100
@@ -438,18 +441,13 @@ function item(pos,y,kind,id){
  text('USP',0,3,19,'#73410f')
  text(benefits[id][0],0,48,14,'#462c12')
  }else{
- oval(0,0,31,31,'#af2325')
- oval(0,0,26,26,'#fff3df')
- if(kind==='rot'){
- rect(-2,-15,4,34,'#685224')
- for(const d of [-1,1])oval(d*10,-4,6,13,'#99612c',-d*.7)
- }else{
- for(let i=0;i<8;i++)oval(Math.cos(i*.785)*16,Math.sin(i*.785)*16,4,4,'#753482')
- oval(0,0,15,15,'#89388d')
- text('×',0,7,23)
- }
- rect(-26,22,52,16,'#af2325',5)
- text(kind==='rot'?'WILT':'DISEASE',0,34,11)
+ oval(0,1,38,37,'#a51b19')
+ oval(0,0,35,34,'#fff4d9')
+ if(hazards.naturalWidth){
+ c.drawImage(hazards,id%2*224,Math.floor(id/2)*224,224,224,-35,-42,70,71)
+ }else text('!',0,12,42,'#a51b19')
+ rect(-39,23,78,20,'#ae191a',7)
+ text(hazardNames[id].toUpperCase(),0,37,12)
  }
  c.restore()
 }
@@ -494,7 +492,7 @@ function frame(now){
  if(mode==='coast'&&!row.done)continue
  if(y<=232||y>830)continue
  if(row.touched!==row.safe)item(row.safe,y,row.coin?'coin':'pack',row.id)
- for(const bad of row.bad)if(row.touched!==bad)item(bad,y,row.coin?'disease':'rot')
+ for(const bad of row.bad)if(row.touched!==bad)item(bad,y,'hazard',row.hazard)
  }
  tractor()
  if(hit>0){rect(0,0,400,760,'#ff282842');hit-=dt}
