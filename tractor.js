@@ -161,10 +161,14 @@ function start(){
  rows=[]
  const order=[0,1,2,3,4,5]
  for(let i=5;i;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
- const flip=Math.random()<.5?-1:1
+ let safe=-1,at=2.5
+ const switches=[2,5,7,8,10,11,13,15,16,17,18,20,21,22,23]
+ if(Math.random()<.5)switches.splice(1,1,4)
+ if(Math.random()<.5)switches.splice(11,1,19)
  for(let n=0;n<24;n++){
- const safe=[-1,1,1,-1,1,-1,-1,1,-1,1,1,-1][n%12]*flip*(n<12?1:-1)
- rows.push({at:2.3+n*1.65,safe,id:order[Math.floor(n/2)%6],coin:n%2===1,
+ if(switches.includes(n))safe*=-1
+ if(n)at+=1.96-.044*n
+ rows.push({at,safe,id:order[Math.floor(n/2)%6],coin:n%2===1,
  bad:[-safe],hazard:n%4,done:false})
  }
  tone(523)
@@ -252,117 +256,55 @@ function path(d,color){
  c.fillStyle=color
  c.fill(new Path2D(d))
 }
-let scenery
+const farm=new Image(),vehicle=new Image()
+farm.onload=vehicle.onload=()=>{homeDrawn=false}
+farm.src='assets/farm.webp'
+vehicle.src='assets/tractor.webp'
+// Integrated speed keeps rows and soil moving together as the ride accelerates.
+function distance(t){return 154*t+1.86*Math.max(0,t)**2}
+let scenery,road
 function landscape(){
+ if(!farm.naturalWidth){rect(0,0,400,760,'#b8dfed');return}
  if(!scenery){
- rect(0,0,400,290,shade(0,0,0,248,'#64c8ee','#c1edf7','#fff1c1'))
- oval(288,166,51,51,'#fff4b2')
- oval(288,166,39,39,'#fffbd9')
- for(const [a,b] of [[37,145],[372,113],[203,170]]){
- for(let i=-2;i<=2;i++)oval(a+i*18,b+Math.abs(i)*5,22,19-Math.abs(i)*5,'#fffdf1')
- }
- path('M0 160 Q68 122 180 202 Q250 174 400 138 V270 H0Z','#80b99a')
- path('M0 171 Q125 171 235 225 Q350 150 400 162 V280 H0Z','#50996b')
- rect(0,216,400,544,shade(0,210,0,260,'#ebce4b','#85ad2d','#507e20'))
- for(let i=0;i<20;i++){
- const a=i*22
- rect(a,206,4,21,'#6d4e30')
- oval(a,207,13,10+i%4*5,i%2?'#327443':'#246047')
- oval(a-3,201,9,7+i%4*4,'#649e39')
- }
- rect(168,188,64,41,'#b2442c')
- poly('#803e29',159,192,175,172,201,162,225,172,241,192)
- poly('#fff4c8',160,193,175,173,201,163,225,173,240,193,225,180,200,169,177,180)
- rect(187,199,26,30,'#ffeac1')
- rect(190,201,20,28,'#632f24')
- for(const d of [-1,1])rect(198+20*d,198,6,10,'#ffe8a1')
- rect(0,242,400,518,shade(0,242,0,518,'#b6c84a','#70912c','#4b7627'))
- for(const d of [-1,1]){
- c.save()
- c.translate(200,0);c.scale(d,1)
- poly('#704721',4,242,162,242,212,760,10,760)
- poly(shade(0,242,0,518,'#efc887','#d79355','#b06a3b'),6,242,159,242,208,760,13,760)
- for(const j of [28,136]){
- poly('#8b441633',j-10,242,j+10,242,(j+10)*1.32,760,(j-10)*1.32,760)
- poly('#ffde9645',j-11,242,j-9,242,(j-9)*1.32,760,(j-11)*1.32,760)
- }
- // Seeded gravel stays off the central pickup path.
- for(let i=0;i<170;i++){
- const t=(i*0.618034)%1
- const a=(i%2?42:100)+(i*37%23)
- oval(a*(1+.32*t),242+t*518,1+i%4,.55+t,i%3?'#84341628':'#ffe39264',i%4*.2)
- }
- c.restore()
- }
+ // Blend the road edges once, then scroll the texture below the fixed horizon.
  scenery=document.createElement('canvas')
- scenery.width=canvas.width;scenery.height=canvas.height
- scenery.getContext('2d').drawImage(canvas,0,0)
+ scenery.width=800;scenery.height=1520
+ const ctx=scenery.getContext('2d')
+ ctx.drawImage(farm,96,0,720,1725,0,0,800,1520)
+ road=document.createElement('canvas')
+ road.width=800;road.height=1040
+ const r=road.getContext('2d')
+ r.drawImage(scenery,0,480,800,1040,0,0,800,1040)
+ const fade=(context,y,h)=>{
+ const g=context.createLinearGradient(0,y,0,y+h)
+ g.addColorStop(0,'#0000');g.addColorStop(1,'#000')
+ context.globalCompositeOperation='destination-out'
+ context.fillStyle=g;context.fillRect(0,y,800,h)
  }
- c.drawImage(scenery,0,0,400,760)
- for(let i=0;i<17;i++){
- const t=((i/17-time*.29)%1+1)%1,y=242+t*518
- const k=1+.32*t
- oval(200,y,4+t*4,3+t*3,'#365f23')
- oval(198,y-3,2+t,5+t*4,'#c6db53',-.55)
- oval(202,y-2,2+t,4+t*4,'#8eb739',.7)
- for(const d of [-1,1]){
- const a=200+d*(167+t*52)
- if(a>-32&&a<432){
- oval(a,y,17,8,'#29562580')
- for(const k of [-1,1]){
- oval(a+k*10,y-8,16,7,k===1?'#569122':'#9bc829',-k*.6)
- oval(a+k*5,y-16,13,5,'#c9d83b',-k*1.12)
+ fade(r,940,100)
+ r.globalCompositeOperation='destination-over'
+ r.drawImage(scenery,0,380,800,100,0,940,800,100)
+ fade(ctx,380,120)
+ ctx.clearRect(0,500,800,1020)
  }
- }
- for(const j of [28,136]){
- const u=200+d*j*k
- for(const side of [-1,1]){
- const edge=u+side*9*k
- poly('#70341138',u,y,edge,y-5*k,edge,y-k,u,y+4*k)
- poly('#ffdf9e42',u,y+4*k,edge,y-k,edge,y,u,y+5*k)
- }
- }
- }
- }
- if(mode!=='home')oval(200+x,357,75,12,'#fff3a36b')
+ const top=190-Math.round(distance(Math.max(0,time)))%520
+ for(let y=top;y<760;y+=520)c.drawImage(road,0,y,400,520)
+ c.drawImage(scenery,0,0,800,500,0,0,400,250)
 }
 function tractor(){
+ if(!vehicle.naturalWidth)return
  c.save()
  c.translate(200+x,332+Math.sin(time*15)*1.3)
- if(mode==='home')c.scale(1.14,1.14)
- else c.scale(1-.045*turn,1+.045*turn)
- const steel=shade(-32,0,64,0,'#485460','#e3eddf','#697785','#f7f8dc','#45404a')
- const red=shade(-40,0,80,0,'#851616','#fb4521','#ff6939','#df200e','#831015')
- oval(0,23,79,13,'#5d301b70')
- rect(-58,-27,116,42,'#27222b',9)
- for(const d of [-1,1]){
- c.save();c.scale(d,1)
- rect(40,-68,37,86,shade(40,0,37,0,'#080f1a','#48404a','#171821'),12)
- for(let i=0;i<7;i++){
- const y=-65+i*11+((time*68%11)+11)%11
- poly('#0c1420',41,y,58,y+6,76,y,76,y+6,58,y+12,41,y+6)
- poly('#56535a',41,y,58,y+6,76,y,58,y+8)
- }
- path('M31 -45 L38 -76 Q40 -83 66 -80 Q78 -79 80 -63 L80 -56 L41 -56Z',shade(0,-83,0,28,'#ff9a54','#e8210b','#811716'))
- rect(43,-74,30,4,'#ffad63',2)
- rect(54,-68,15,8,'#75221c',3)
- rect(56,-67,11,5,'#ffd046',2)
- c.restore()
- }
- rect(34,-126,9,66,shade(34,0,9,0,'#28222c','#8b8684','#151826'),3)
- rect(31,-132,15,14,'#272430',4)
- rect(31,-129,15,2,'#737275')
- rect(-38,-96,76,53,shade(0,-96,0,53,'#3cac95','#00614e','#00372b'),20)
- poly('#ffce54',-19,-96,21,-96,3,-68)
- poly('#ec551b',-19,-94,18,-89,1,-77)
- oval(0,-61,31,15,'#1a1b22')
- oval(0,-61,26,10,'#0d705b')
- for(const d of [-1,1]){
- oval(d*30,-64,10,10,'#9a492b')
- oval(d*30,-67,9,7,'#f2aa6b')
- }
+ if(mode==='home')c.scale(1.12,1.12)
+ else c.scale(1-.03*turn,1+.03*turn)
+ oval(0,20,82,14,'#42230d70')
+ oval(0,21,70,9,'#30160572')
+ rect(-35,-107,70,53,shade(0,-107,0,53,'#258865','#00614e','#00372b'),18)
+ poly('#ffbe3d',-19,-103,21,-103,1,-78)
+ poly('#ce351c',-18,-99,21,-97,1,-87)
  c.save()
- c.translate(0,-123)
+ c.translate(0,-132)
+ c.scale(.87,.87)
  c.rotate(mode==='home'?-.045:Math.max(-.14,Math.min(.14,angle*.45)))
  for(const d of [-1,1])oval(d*38,2,8,11,'#c26839')
  oval(0,0,42,46,'#51291c')
@@ -400,27 +342,14 @@ function tractor(){
  oval(0,-29,56,8,'#9e5017')
  oval(0,-32,56,7,shade(-55,0,110,0,'#e99023','#ffdd79','#fba72e'))
  c.restore()
- rect(-43,-59,86,79,'#721c1d',15)
- rect(-41,-61,82,75,red,14)
- rect(-32,-57,64,5,'#ff9a67',3)
- rect(-26,-42,52,51,steel,9)
- rect(-23,-39,46,45,'#171c25',7)
- for(let j=-3;j<=3;j++)rect(j*6-1,-35,2,37,'#626d70',1)
- oval(0,-45,8,6,'#ffde73')
- for(const d of [-1,1]){
- c.save();c.scale(d,1)
- oval(38,-31,13,14,'#67161a')
- oval(38,-32,11,11,'#d7d3b8')
- oval(38,-32,8,8,'#ffeb8c')
- oval(36,-34,5,5,'#fffdeb')
- rect(32,-11,22,41,'#151923',7)
- for(let j=0;j<5;j++)rect(33,-9+j*7+(time*54%7+7)%7,20,3,'#414148',1)
- c.restore()
+
+ c.drawImage(vehicle,-78,-128,156,156)
+ for(const side of [-1,1]){
+ oval(side*18,-94,6,6,'#9a492b')
+ oval(side*18,-96,5,4,'#e89b60')
  }
- rect(-39,8,78,14,'#292e38',5)
- rect(-36,9,72,3,steel,2)
- rect(-22,6,44,17,'#ffda58',3)
- text('NSL',0,19,14,'#19392b')
+ rect(-17,-17,34,11,'#ffda58',2)
+ text('NSL',0,-8,10,'#19392b')
  c.restore()
 }
 function item(pos,y,kind,id){
@@ -488,7 +417,7 @@ function frame(now){
  }
  landscape()
  for(const row of rows){
- const y=360+(row.at-time)*175
+ const y=360+distance(row.at)-distance(time)
  if(mode==='coast'&&!row.done)continue
  if(y<=232||y>830)continue
  if(row.touched!==row.safe)item(row.safe,y,row.coin?'coin':'pack',row.id)
@@ -502,6 +431,7 @@ function frame(now){
  text(mode==='paused'?'Tap ▶ to resume':lost?'Look straight or tap for touch controls':stream?'Tilt to switch • Straight to stay':'Tap left or right',200,496,16)
  }
  write('pts',score+' pts · '+found.size+'/6 packs')
+ write('speed',time<rows[7].at?'1 · Easy':time<rows[15].at?'2 · Fast':'3 · Rush')
  write('life','♥'.repeat(life)+'  '+Math.max(0,Math.ceil(rows.at(-1).at-Math.max(0,time)))+'s')
  write('msg',lost?'Centre your face and look straight':stream&&time<0?'Face locked ✓':time<until?message:stream?'Tilt to steer · Tap for touch mode':'Choose a lane · '+coins.size+' / 6 USPs')
 }
