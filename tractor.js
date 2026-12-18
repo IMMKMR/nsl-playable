@@ -15,7 +15,13 @@ const portrait=document.createElement('canvas')
 portrait.width=180
 portrait.height=200
 const portraitCtx=portrait.getContext('2d')
-let steady=0
+let steady=0,videoStamp=-1,interval=42,turn=0
+const offset=86
+function steer(side){
+ if(lane!==side)turn=1
+ lane=side
+ x=side*offset
+}
 let audio,enabled=true
 function tone(f,d=.2,v=.06){
  if(!enabled||!audio)return
@@ -62,7 +68,7 @@ $('camera').onclick=async()=>{
  $('camera').disabled=true
  $('status').textContent='Allow camera access and look straight ahead…'
  try{
- const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false})
+ const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:360},frameRate:{ideal:30,max:30}},audio:false})
  if(id!==attempt){s.getTracks().forEach(t=>t.stop());return}
  stream=s
  video.srcObject=s
@@ -81,8 +87,8 @@ $('camera').onclick=async()=>{
 }
 $('touch').onclick=()=>{release();sound();start()}
 function tilt(a){
- if(Math.abs(a)<.085)return 0
- if(Math.abs(a)>.16)return Math.sign(a)
+ // A straight head holds the current lane. Cross the opposite threshold to switch.
+ if(Math.abs(a)>.135)return Math.sign(a)
  return lane
 }
 function lockFace(source,eyes,now){
@@ -93,15 +99,17 @@ function lockFace(source,eyes,now){
  const cx=(r.x+l.x)*w/2,cy=(r.y+l.y)*h/2
  if(gap<20||Math.abs(roll)>.95||cx<gap||w-cx<gap||cy<gap*.8||h-cy<gap*1.32)return
  // Keep both eyes level beneath the brim. Steering uses the uncorrected roll.
- const blend=face&&Math.hypot(cx-face.cx,cy-face.cy)<gap*.1?.5:1
+ const elapsed=Math.min(150,now-seen)
+ const movement=face?Math.hypot(cx-face.cx,cy-face.cy)/gap:1
+ const blend=1-Math.exp(-elapsed/(movement>.14?14:65))
  const mix=(key,value)=>face?face[key]+blend*(value-face[key]):value
- face={cx:mix('cx',cx),cy:mix('cy',cy),gap:mix('gap',gap)}
+ face={cx:mix('cx',cx),cy:mix('cy',cy),gap:mix('gap',gap),roll:mix('roll',roll)}
  portraitCtx.save()
  portraitCtx.clearRect(0,0,180,200)
  portraitCtx.translate(90,86)
  const scale=72/face.gap
  portraitCtx.scale(-scale,scale)
- portraitCtx.rotate(roll)
+ portraitCtx.rotate(face.roll)
  portraitCtx.drawImage(source,-face.cx,-face.cy)
  portraitCtx.restore()
  if(mode==='align'){
@@ -112,15 +120,18 @@ function lockFace(source,eyes,now){
  }
  if(steady>=9){angle=0;mode='run'}
  }
- angle=.55*angle+.45*(roll-neutral)
- if(mode==='run')lane=tilt(angle)
+ angle+=(roll-neutral-angle)*(1-Math.exp(-elapsed/62))
+ if(mode==='run')steer(tilt(angle))
  seen=now
 }
 function track(now){
- if(!stream||now-check<45)return
+ if(!stream||now-check<interval)return
  check=now
- if(video.readyState>=2){
+ if(video.readyState>=2&&video.currentTime!==videoStamp){
+ videoStamp=video.currentTime
+ const before=performance.now()
  const list=detector.detectForVideo(video,now).detections
+ interval=Math.min(90,Math.max(36,interval*.8+(performance.now()-before)*.8))
  const distance=d=>{
  const box=d.boundingBox
  return Math.hypot(box.originX+box.width/2-(face?.cx??video.videoWidth/2),
@@ -137,7 +148,9 @@ function start(){
  $('pause').textContent='Ⅱ'
  mode=stream?'align':'run'
  time=-3
- lane=x=score=hit=angle=0
+ score=hit=angle=steady=0
+ steer(-1)
+ turn=0
  life=3
  found=new Set()
  coins=new Set()
@@ -147,11 +160,9 @@ function start(){
  for(let i=5;i;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
  const flip=Math.random()<.5?-1:1
  for(let n=0;n<24;n++){
- const safe=[0,1,-1,0,1,-1,0,-1,1,0,-1,1][n%12]*flip*(n<12?1:-1)
- const danger=[-1,0,1].filter(v=>v!==safe)
- // Rotate the blocked lane and keep a second escape lane early in the ride.
+ const safe=[-1,1,1,-1,1,-1,-1,1,-1,1,1,-1][n%12]*flip*(n<12?1:-1)
  rows.push({at:2.3+n*1.65,safe,id:order[Math.floor(n/2)%6],coin:n%2===1,
- bad:n>=12?danger:[danger[n%2]],done:false})
+ bad:[-safe],done:false})
  }
  tone(523)
 }
@@ -167,14 +178,15 @@ function finish(reason){
  tone(life&&found.size===6?880:145,.6)
 }
 function resolve(row){
+ if(row.done)return
  row.done=true
- const pos=Math.round(x/108)
+ row.touched=lane
+ const pos=lane
  if(row.bad.includes(pos)){
  life--
  hit=.35
  tone(125,.38,.12)
  message=(row.coin?'Crop disease':'Wilted crop')+'  −1 life'
- if(!life)return finish('Three hits ended your ride. Dodge the red signs.')
  }else if(pos===row.safe){
  const set=row.coin?coins:found
  const gain=set.has(row.id)?25:row.coin?150:100
@@ -184,7 +196,10 @@ function resolve(row){
  tone(row.coin?988:740)
  }else message='Missed it! Keep going.'
  until=time+1.35
- if(row===rows.at(-1))finish(found.size===6?'You brought all six seed varieties home.':'The field ended. Collect all six different packs to win.')
+ if(!life||row===rows.at(-1)){
+ mode='coast'
+ $('pause').disabled=true
+ }
 }
 function pause(){
  if(!['run','paused'].includes(mode))return
@@ -197,12 +212,12 @@ addEventListener('pagehide',()=>{release();if(mode!=='home'&&mode!=='end')mode='
 function manual(n){
  if(!['run','align'].includes(mode))return
  if(stream){release();mode='run'}
- lane=Math.min(1,Math.max(-1,n))
+ steer(n<0?-1:1)
 }
-canvas.onpointerdown=e=>manual(Math.floor(e.offsetX/canvas.clientWidth*3)-1)
+canvas.onpointerdown=e=>manual(e.offsetX<canvas.clientWidth/2?-1:1)
 onkeydown=e=>{
- if(e.key==='ArrowLeft')manual(lane-1)
- if(e.key==='ArrowRight')manual(lane+1)
+ if(e.key==='ArrowLeft')manual(-1)
+ if(e.key==='ArrowRight')manual(1)
 }
 $('again').onclick=()=>{
  mode='home'
@@ -225,61 +240,133 @@ function poly(color,...p){
  for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1])
  c.fill()
 }
+function shade(x,y,w,h,...colors){
+ const g=c.createLinearGradient(x,y,x+w,y+h)
+ colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v))
+ return g
+}
+function path(d,color){
+ c.fillStyle=color
+ c.fill(new Path2D(d))
+}
+let scenery
 function landscape(){
- const sky=c.createLinearGradient(0,0,0,270)
- sky.addColorStop(0,'#71d5fa');sky.addColorStop(1,'#fff4bf')
- rect(0,0,400,290,sky)
- oval(317,171,47,47,'#fff3a3')
- for(const [a,b] of [[53,137],[355,106],[119,164]]){
- for(let i=-1;i<=1;i++)oval(a+i*19,b-i*i*-6,23,i?10:18,'#ffffffab')
+ if(!scenery){
+ rect(0,0,400,290,shade(0,0,0,248,'#64c8ee','#c1edf7','#fff1c1'))
+ oval(288,166,51,51,'#fff4b2')
+ oval(288,166,39,39,'#fffbd9')
+ for(const [a,b] of [[37,145],[372,113],[203,170]]){
+ for(let i=-2;i<=2;i++)oval(a+i*18,b+Math.abs(i)*5,22,19-Math.abs(i)*5,'#fffdf1')
  }
- for(let i=-1;i<5;i++)oval(110*i,259,115,64+18*Math.sin(i*4),'#629b60')
- rect(0,242,400,530,'#90bf36')
- for(let i=0;i<18;i++){
- const a=i*24
- rect(a,213,5,33,'#846032')
- oval(a,213,14,18+i%3*5,'#397342')
+ path('M0 160 Q68 122 180 202 Q250 174 400 138 V270 H0Z','#80b99a')
+ path('M0 171 Q125 171 235 225 Q350 150 400 162 V280 H0Z','#50996b')
+ rect(0,216,400,544,shade(0,210,0,260,'#ebce4b','#85ad2d','#507e20'))
+ for(let i=0;i<20;i++){
+ const a=i*22
+ rect(a,206,4,21,'#6d4e30')
+ oval(a,207,13,10+i%4*5,i%2?'#327443':'#246047')
+ oval(a-3,201,9,7+i%4*4,'#649e39')
  }
- rect(45,214,58,38,'#d34e27')
- poly('#863829',35,215,74,187,113,215)
- rect(65,224,18,28,'#fff6cc')
- rect(68,227,12,25,'#833b28')
- poly('#a26536',71,248,329,248,490,760,-90,760)
- poly('#e6ad66',79,248,321,248,478,760,-78,760)
+ rect(168,188,64,41,'#b2442c')
+ poly('#803e29',159,192,175,172,201,162,225,172,241,192)
+ poly('#fff4c8',160,193,175,173,201,163,225,173,240,193,225,180,200,169,177,180)
+ rect(187,199,26,30,'#ffeac1')
+ rect(190,201,20,28,'#632f24')
+ for(const d of [-1,1])rect(198+20*d,198,6,10,'#ffe8a1')
+ rect(0,242,400,518,shade(0,242,0,518,'#b6c84a','#70912c','#4b7627'))
+ for(const d of [-1,1]){
+ c.save()
+ c.translate(200,0);c.scale(d,1)
+ poly('#704721',4,242,162,242,212,760,10,760)
+ poly(shade(0,242,0,518,'#efc887','#d79355','#b06a3b'),6,242,159,242,208,760,13,760)
+ for(const j of [28,136]){
+ poly('#8b441633',j-10,242,j+10,242,(j+10)*1.32,760,(j-10)*1.32,760)
+ poly('#ffde9645',j-11,242,j-9,242,(j-9)*1.32,760,(j-11)*1.32,760)
+ }
+ // Seeded gravel stays off the central pickup path.
+ for(let i=0;i<170;i++){
+ const t=(i*0.618034)%1
+ const a=(i%2?42:100)+(i*37%23)
+ oval(a*(1+.32*t),242+t*518,1+i%4,.55+t,i%3?'#84341628':'#ffe39264',i%4*.2)
+ }
+ c.restore()
+ }
+ scenery=document.createElement('canvas')
+ scenery.width=canvas.width;scenery.height=canvas.height
+ scenery.getContext('2d').drawImage(canvas,0,0)
+ }
+ c.drawImage(scenery,0,0,400,760)
+ for(let i=0;i<17;i++){
+ const t=((i/17-time*.29)%1+1)%1,y=242+t*518
+ const k=1+.32*t
+ oval(200,y,4+t*4,3+t*3,'#365f23')
+ oval(198,y-3,2+t,5+t*4,'#c6db53',-.55)
+ oval(202,y-2,2+t,4+t*4,'#8eb739',.7)
+ for(const d of [-1,1]){
+ const a=200+d*(167+t*52)
+ if(a>-32&&a<432){
+ oval(a,y,17,8,'#29562580')
+ for(const k of [-1,1]){
+ oval(a+k*10,y-8,16,7,k===1?'#569122':'#9bc829',-k*.6)
+ oval(a+k*5,y-16,13,5,'#c9d83b',-k*1.12)
+ }
+ }
+ for(const j of [28,136]){
+ const u=200+d*j*k
  for(const side of [-1,1]){
- for(let i=0;i<19;i++){
- const t=((i/19-time*.24)%1+1)%1, y=248+t*512
- const a=200+side*(135+t*160)
- oval(a,y,13+t*9,7+t*10,'#448522',side*.6)
- oval(a+side*14,y-5,14+t*9,6+t*6,'#d7e84c',-side*.7)
- rect(200+side*(45+t*38)-2,y,5,11+t*14,'#fff2bb',2)
- oval(200+side*(90+t*58),y,6,2,'#c98c49')
+ const edge=u+side*9*k
+ poly('#70341138',u,y,edge,y-5*k,edge,y-k,u,y+4*k)
+ poly('#ffdf9e42',u,y+4*k,edge,y-k,edge,y,u,y+5*k)
  }
  }
+ }
+ }
+ if(mode!=='home')oval(200+x,357,75,12,'#fff3a36b')
 }
 function tractor(){
  c.save()
- c.translate(200+x,333+Math.sin(time*16)*1.6)
- c.rotate((lane*108-x)*.0005)
- oval(0,13,73,15,'#663c2770')
+ c.translate(200+x,332+Math.sin(time*15)*1.3)
+ if(mode==='home')c.scale(1.14,1.14)
+ else c.scale(1-.045*turn,1+.045*turn)
+ const steel=shade(-32,0,64,0,'#485460','#e3eddf','#697785','#f7f8dc','#45404a')
+ const red=shade(-40,0,80,0,'#851616','#fb4521','#ff6939','#df200e','#831015')
+ oval(0,23,79,13,'#5d301b70')
+ rect(-58,-27,116,42,'#27222b',9)
  for(const d of [-1,1]){
- rect(d*49-16,-65,32,79,'#17282c',10)
- for(let i=0;i<6;i++)rect(d*49-15,-63+i*12+((time*52)%12+12)%12,30,5,'#38474b',2)
- rect(d*49-21,-71,42,12,'#bc261a',5)
- rect(d*49-19,-71,38,5,'#ff6b38',3)
+ c.save();c.scale(d,1)
+ rect(40,-68,37,86,shade(40,0,37,0,'#080f1a','#48404a','#171821'),12)
+ for(let i=0;i<7;i++){
+ const y=-65+i*11+((time*68%11)+11)%11
+ poly('#0c1420',41,y,58,y+6,76,y,76,y+6,58,y+12,41,y+6)
+ poly('#56535a',41,y,58,y+6,76,y,58,y+8)
  }
- rect(-38,-93,76,48,'#08785e',19)
- poly('#f64a20',-18,-91,17,-91,1,-68)
- oval(0,-62,28,13,'#22272a')
- oval(0,-62,23,9,'#098766')
- for(const d of [-1,1])oval(d*27,-64,9,9,'#bd6938')
+ path('M31 -45 L38 -76 Q40 -83 66 -80 Q78 -79 80 -63 L80 -56 L41 -56Z',shade(0,-83,0,28,'#ff9a54','#e8210b','#811716'))
+ rect(43,-74,30,4,'#ffad63',2)
+ rect(54,-68,15,8,'#75221c',3)
+ rect(56,-67,11,5,'#ffd046',2)
+ c.restore()
+ }
+ rect(34,-126,9,66,shade(34,0,9,0,'#28222c','#8b8684','#151826'),3)
+ rect(31,-132,15,14,'#272430',4)
+ rect(31,-129,15,2,'#737275')
+ rect(-38,-96,76,53,shade(0,-96,0,53,'#3cac95','#00614e','#00372b'),20)
+ poly('#ffce54',-19,-96,21,-96,3,-68)
+ poly('#ec551b',-19,-94,18,-89,1,-77)
+ oval(0,-61,31,15,'#1a1b22')
+ oval(0,-61,26,10,'#0d705b')
+ for(const d of [-1,1]){
+ oval(d*30,-64,10,10,'#9a492b')
+ oval(d*30,-67,9,7,'#f2aa6b')
+ }
  c.save()
- c.translate(0,-119)
- oval(0,0,40,44,'#4d301f')
- oval(0,1,36,40,'#dc9051')
+ c.translate(0,-123)
+ c.rotate(mode==='home'?-.045:Math.max(-.14,Math.min(.14,angle*.45)))
+ for(const d of [-1,1])oval(d*38,2,8,11,'#c26839')
+ oval(0,0,42,46,'#51291c')
+ oval(0,1,38,42,shade(0,-33,0,72,'#ae512a','#f9b873','#d67440'))
  if(face&&stream){
  c.save()
- c.beginPath();c.ellipse(0,0,37,41,0,0,7);c.clip()
+ c.beginPath();c.ellipse(0,0,38,42,0,0,7);c.clip()
  c.drawImage(portrait,-40.5,-45,81,90)
  c.restore()
  }else if(stream){
@@ -288,36 +375,57 @@ function tractor(){
  oval(0,25,24,13,'#cce4bf')
  }else{
  for(const d of [-1,1]){
- oval(13*d,-1,4,6,'#321f1b')
- oval(13*d-1,-3,1.4,1.4,'white')
- oval(10*d,15,13,5,'#41251d',d*.25)
+ oval(15*d,-2,8,10,'#fff2d8')
+ oval(14*d,-1,5.5,7.5,'#341d18')
+ oval(14*d-2,-4,2,2,'white')
+ oval(16*d,-15,10,3,'#422317',d*.19)
+ oval(24*d,10,8,4,'#df774a')
  }
- oval(0,23,7,3,'#fff5cf')
- }
- rect(-32,-54,64,29,'#efa838',14)
- rect(-31,-37,62,10,'#b23821')
- oval(0,-27,52,7,'#ffca51')
- c.restore()
- rect(32,-111,9,71,'#394246',4)
- rect(29,-115,15,10,'#222928',3)
- rect(-39,-57,78,74,'#a7271a',13)
- rect(-36,-58,72,64,'#ef4126',12)
- rect(-28,-53,56,7,'#ff9366',4)
- rect(-20,-36,40,39,'#232d33',6)
- for(let j=-2;j<=2;j++)rect(j*7-1,-32,3,30,'#838e8a',2)
+ oval(0,6,8,6,'#e28a55')
+ path('M-16 18 Q0 25 16 18 Q2 43 -16 18','#5d261b')
+ path('M-12 20 Q0 24 12 20 Q1 31 -12 20','#fff6d9')
  for(const d of [-1,1]){
- oval(d*29,-29,9,10,'#6d2416')
- oval(d*29,-30,7,7,'#fff7bd')
+ c.save();c.scale(d,1)
+ path('M-1 15 Q3 5 14 11 Q24 18 30 10 Q23 28 0 18Z','#43231c')
+ c.restore()
  }
- rect(-41,7,82,12,'#33464b',4)
- rect(-22,4,44,16,'#ffdc64',3)
- text('NSL',0,17,14,'#19392b')
+ }
+ oval(0,-24,43,7,'#5c260d50')
+ rect(-35,-60,70,36,shade(-35,0,70,0,'#bd7019','#ffcf60','#e19222'),15)
+ rect(-35,-41,70,12,'#a62014',4)
+ rect(-35,-40,70,3,'#f95120')
+ oval(0,-29,56,8,'#9e5017')
+ oval(0,-32,56,7,shade(-55,0,110,0,'#e99023','#ffdd79','#fba72e'))
+ c.restore()
+ rect(-43,-59,86,79,'#721c1d',15)
+ rect(-41,-61,82,75,red,14)
+ rect(-32,-57,64,5,'#ff9a67',3)
+ rect(-26,-42,52,51,steel,9)
+ rect(-23,-39,46,45,'#171c25',7)
+ for(let j=-3;j<=3;j++)rect(j*6-1,-35,2,37,'#626d70',1)
+ oval(0,-45,8,6,'#ffde73')
+ for(const d of [-1,1]){
+ c.save();c.scale(d,1)
+ oval(38,-31,13,14,'#67161a')
+ oval(38,-32,11,11,'#d7d3b8')
+ oval(38,-32,8,8,'#ffeb8c')
+ oval(36,-34,5,5,'#fffdeb')
+ rect(32,-11,22,41,'#151923',7)
+ for(let j=0;j<5;j++)rect(33,-9+j*7+(time*54%7+7)%7,20,3,'#414148',1)
+ c.restore()
+ }
+ rect(-39,8,78,14,'#292e38',5)
+ rect(-36,9,72,3,steel,2)
+ rect(-22,6,44,17,'#ffda58',3)
+ text('NSL',0,19,14,'#19392b')
  c.restore()
 }
 function item(pos,y,kind,id){
  c.save()
- c.translate(200+pos*(108+(y-360)*.085),y)
- const scale=1+(y-360)*.00065
+ const depth=Math.max(0,(360-y)/128)
+ c.globalAlpha=Math.min(1,(1-depth)*2)
+ c.translate(200+pos*(offset+(y-360)*.034),y)
+ const scale=(1+(y-360)*.00065)*(1-depth*.72)
  c.scale(scale,scale)
  oval(0,32,30,6,'#71451f44')
  if(kind==='pack'){
@@ -345,21 +453,35 @@ function item(pos,y,kind,id){
  }
  c.restore()
 }
+let homeDrawn=false
+function write(id,value){
+ const el=$(id)
+ if(el.textContent!==value)el.textContent=value
+}
 function frame(now){
  const dt=Math.min(.1,(now-last)/1000)
  last=now
  requestAnimationFrame(frame)
  if(mode==='end')return
  if(mode==='home'){
- landscape();tractor();return
+ if(!homeDrawn){landscape();tractor();homeDrawn=true}
+ return
  }
- if(mode!=='paused'&&stream){
+ homeDrawn=false
+ if(mode!=='paused'&&mode!=='coast'&&stream){
  try{track(now)}catch{release();mode='run';message='Tracking stopped. Tap a lane.';until=time+3}
  }
  const lost=mode==='align'
- if(mode==='run'&&!lost){
+ if(mode==='coast'){
  time+=dt
- x+=(lane*108-x)*(1-Math.exp(-14*dt))
+ if(time>=until-.59){
+ $('pause').disabled=false
+ finish(!life?'Three hits ended your ride. Dodge the red signs.':found.size===6?'You brought all six seed varieties home.':'The field ended. Collect all six different packs to win.')
+ return
+ }
+ }else if(mode==='run'&&!lost){
+ time+=dt
+ turn=Math.max(0,turn-dt*5)
  if(time>=0)music()
  for(const row of rows)if(!row.done&&time>=row.at){
  resolve(row)
@@ -369,20 +491,21 @@ function frame(now){
  landscape()
  for(const row of rows){
  const y=360+(row.at-time)*175
- if(row.done||y>830)continue
- item(row.safe,y,row.coin?'coin':'pack',row.id)
- for(const bad of row.bad)item(bad,y,row.coin?'disease':'rot')
+ if(mode==='coast'&&!row.done)continue
+ if(y<=232||y>830)continue
+ if(row.touched!==row.safe)item(row.safe,y,row.coin?'coin':'pack',row.id)
+ for(const bad of row.bad)if(row.touched!==bad)item(bad,y,row.coin?'disease':'rot')
  }
  tractor()
  if(hit>0){rect(0,0,400,760,'#ff282842');hit-=dt}
  if(time<0||mode==='paused'||lost){
  rect(28,412,344,109,'#113e30f2',20)
  text(mode==='paused'?'Paused':lost?(face?'Hold still':'Face the camera'):Math.ceil(-time),200,461,34)
- text(mode==='paused'?'Tap ▶ to resume':lost?'Look straight or tap for touch controls':stream?'Tilt left • Straight • Tilt right':'Tap left, centre or right',200,496,16)
+ text(mode==='paused'?'Tap ▶ to resume':lost?'Look straight or tap for touch controls':stream?'Tilt to switch • Straight to stay':'Tap left or right',200,496,16)
  }
- $('pts').textContent=score+' pts · '+found.size+'/6 packs'
- $('life').textContent='♥'.repeat(life)+'  '+Math.max(0,Math.ceil(rows.at(-1).at-Math.max(0,time)))+'s'
- $('msg').textContent=lost?'Centre your face and look straight':stream&&time<0?'Face locked ✓':time<until?message:stream?'Tilt to steer · Tap for touch mode':'Choose a lane · '+coins.size+' / 6 USPs'
+ write('pts',score+' pts · '+found.size+'/6 packs')
+ write('life','♥'.repeat(life)+'  '+Math.max(0,Math.ceil(rows.at(-1).at-Math.max(0,time)))+'s')
+ write('msg',lost?'Centre your face and look straight':stream&&time<0?'Face locked ✓':time<until?message:stream?'Tilt to steer · Tap for touch mode':'Choose a lane · '+coins.size+' / 6 USPs')
 }
 requestAnimationFrame(frame)
 
