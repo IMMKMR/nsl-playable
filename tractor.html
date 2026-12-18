@@ -36,6 +36,9 @@ button{border-radius:40px;padding:12px 22px;background:#ffcd46;font-weight:800;b
 @media(max-height:480px){#home{overflow:auto;justify-content:start}#intro{background:#fffbea}}
 #speed{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:13px;color:#ffdf78;background:#103e2d;border-radius:0 0 12px 12px;padding:3px 13px}
 #msg{top:max(12%,82px);text-shadow:0 0 5px white,0 0 3px white}
+#playerSlot{width:100%}
+#player{font:600 16px system-ui;color:#123e2c;background:white;border:1px solid #9cad91;text-align:center;width:88%;padding:9px;border-radius:12px}
+@media(max-height:760px){#packs{display:none}}
 </style>
 <main>
 <canvas id="field" width="800" height="1520" aria-label="Two lanes. Tap left or right or use the arrow keys."></canvas>
@@ -46,6 +49,7 @@ button{border-radius:40px;padding:12px 22px;background:#ffcd46;font-weight:800;b
 <div id="menu">
 <div id="packs"></div>
 <div>Collect all 6 packs. Grab gold USP coins.<br>Dodge wilted crops and disease. Three hits end the ride.</div>
+<div id="playerSlot"><input id="player" aria-label="Name on scorecard" placeholder="Your name (optional)" maxlength="28" autocomplete="off" enterkeyhint="done"></div>
 <button id="camera">Play with head tilt</button>
 <small id="status">Your face appears on the farmer. Camera stays on this device.</small>
 <button id="touch">Play with touch or keys</button>

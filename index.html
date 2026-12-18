@@ -75,6 +75,11 @@ b{line-height:22px}
 @keyframes pulse{50%{transform:scale(1.16)}}
 .done{animation:pulse .38s ease-out}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#playerSlot{width:100%}
+#playerSlot:empty{display:none}
+#player{font:600 16px system-ui;color:#123e2c;background:white;border:1px solid #9cad91;text-align:center;width:min(88%,320px);padding:9px;border-radius:12px;margin-bottom:5px}
+#switch{order:2}
+#cover:not(.finished) .hero{height:30svh}
 </style>
 <main>
 <header><img src="assets/logo.webp" alt="Nuziveedu Seeds"><button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button></header>
@@ -86,6 +91,7 @@ b{line-height:22px}
 <div class="hero"><img src="assets/p2.webp" alt="Asha"><img src="assets/p0.webp" alt="NPH-X4"><img src="assets/p1.webp" alt="Kranthi"></div>
 <div id="prize"></div>
 <footer><div id="rules">6 pairs &nbsp; • &nbsp; 60 seconds</div>
+<div id="playerSlot"><input id="player" aria-label="Name on scorecard" placeholder="Your name (optional)" maxlength="28" autocomplete="off" enterkeyhint="done"></div>
 <a id="switch" href="tractor.html">Play Tractor Rush →</a>
 <button class="action" id="start">Play now &nbsp; →</button>
 <a id="visit" hidden href="https://nuziveeduseeds.com/" target="_blank" rel="noopener">Explore seeds ↗</a>
@@ -173,6 +179,7 @@ function reveal(btn,on){
  btn.setAttribute('aria-label',on?(btn.kind?'Seed pack ':'Crop ')+names[btn.kind][btn.key]:'Card '+btn.pos)
 }
 function start(){
+ resetPlayer()
  note(440)
  step=nextBeat=points=streak=bonus=0
  $('points').textContent='★ 0 pts'

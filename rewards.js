@@ -6,10 +6,19 @@ const benefits=[
  ['Mithili','Firm red tomatoes, 85–90 g'],
  ['Ashish','Compact, round cabbage heads']
 ]
+const player=document.getElementById('player')
+const playerSlot=player.parentElement
+function resetPlayer(){
+ player.oninput=null
+ playerSlot.append(player)
+}
 function rewards(host,game,score,summary,ids){
+ const name=player.value.trim().replace(/\s+/g,' ')
+ if(host.previousElementSibling!==player)host.before(player)
+ player.oninput=()=>rewards(host,game,score,summary,ids)
  const card=document.createElement('canvas')
  card.width=900
- card.height=380+Math.max(1,ids.length)*86
+ card.height=380+Math.max(1,ids.length)*86+(name?68:0)
  card.style='width:min(100%,410px);display:block;margin:auto;border-radius:18px'
  const ctx=card.getContext('2d')
  ctx.fillStyle='#11462e'
@@ -20,6 +29,10 @@ function rewards(host,game,score,summary,ids){
  ctx.fillText(value,x,y,810)
  }
  label('NUZIVEEDU SEEDS   /   '+game.toUpperCase(),44,65,33,'#ffe28a')
+ if(name){
+ label(name,44,134,52)
+ ctx.translate(0,68)
+ }
  label(score+' pts',40,172,94)
  label(summary,44,232,37)
  label('SEED BENEFITS  •  '+ids.length+' / 6',44,307,30,'#ffe28a')
@@ -33,7 +46,7 @@ function rewards(host,game,score,summary,ids){
  label(benefits[id][0],125,y+55,36,'#124832')
  label(benefits[id][1],320,y+55,32,'#124832')
  })
- card.setAttribute('aria-label',[game,score+' points',summary,...ids.map(i=>benefits[i].join(' '))].join(', '))
+ card.setAttribute('aria-label',[game,name,score+' points',summary,...ids.map(i=>benefits[i].join(' '))].filter(Boolean).join(', '))
  const share=document.createElement('button')
  share.textContent='Share scorecard ↗'
  share.style='margin:12px auto;background:#ffce46;color:#123e2c;padding:12px 24px;border-radius:28px;font:bold 17px system-ui;border:0;cursor:pointer'

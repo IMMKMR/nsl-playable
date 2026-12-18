@@ -227,6 +227,7 @@ onkeydown=e=>{
  if(e.key==='ArrowRight')manual(1)
 }
 $('again').onclick=()=>{
+ resetPlayer()
  mode='home'
  $('home').hidden=false
  $('end').hidden=true
