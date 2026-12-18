@@ -45,22 +45,42 @@ b{line-height:22px}
 .open .back{transform:rotateY(-180deg)}
 .done .front{border-color:#289349;background:#def5d6}
 .done .front:after{content:"✓";position:absolute;right:3px;top:3px;background:#16763c;color:white;width:21px;border-radius:50%;line-height:21px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#points{background:#ffda72;padding:3px 10px;border-radius:20px}
+.stats{align-items:center;font-size:clamp(13px,4vw,17px)}
+#result{font-size:min(12vw,7svh);font-weight:900;line-height:1.1;color:#137244}
+#cover.finished h1{font-size:min(11vw,6svh)}
+.finished .hero{height:27svh;margin-top:3svh}
+.finished p{font-size:14px;margin:8px auto 16px}
+.finished footer{gap:9px;padding:14px 0}
+.finished #again{order:-1}
+#visit{color:white;padding:6px}
+@media(max-height:700px){
+ .hero{height:26svh;margin-top:3svh}
+ footer{padding:12px 0;gap:9px}
+ p{margin:6px auto 14px;font-size:14px}
+ small{margin:5px 0}
+ .action{padding:11px 30px}
+}
+@media(max-height:530px){.hero{display:none}}
+@keyframes pulse{50%{transform:scale(1.16)}}
+.done{animation:pulse .38s ease-out}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <main>
 <header><img src="assets/logo.webp" alt="Nuziveedu Seeds"><button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button></header>
 <section id="cover">
 <small id="tag">Nuziveedu Seeds</small>
 <h1 id="title">Seed Match</h1>
-<p id="copy">Remember the cards. Match each crop to its seed pack before time runs out.</p>
+<div id="result" hidden></div>
+<p id="copy">Match each crop to its seed pack for 100 points. Keep a streak going to earn more!</p>
 <div class="hero"><img src="assets/p2.webp" alt="Asha"><img src="assets/p0.webp" alt="NPH-X4"><img src="assets/p1.webp" alt="Kranthi"></div>
 <footer><div id="rules">6 pairs &nbsp; • &nbsp; 60 seconds</div>
 <button class="action" id="start">Play now &nbsp; →</button>
-<a id="visit" hidden class="action" href="https://nuziveeduseeds.com/" target="_blank" rel="noopener">Explore seeds ↗</a>
-<button hidden id="again">Play again</button></footer>
+<a id="visit" hidden href="https://nuziveeduseeds.com/" target="_blank" rel="noopener">Explore seeds ↗</a>
+<button hidden class="action" id="again">Play again ↻</button></footer>
 </section>
 <section id="game" hidden>
-<div class="stats"><div id="score"></div><div id="time"></div></div>
+<div class="stats"><div id="points"></div><div id="score"></div><div id="time"></div></div>
 <div class="track"><div id="bar"></div></div>
 <div id="hint" role="status"></div>
 <div id="board"></div>
@@ -70,19 +90,59 @@ b{line-height:22px}
 const $=id=>document.getElementById(id)
 const names=[['Paddy','Maize','Cotton','Chilli','Tomato','Cabbage'],['NPH-X4','Kranthi','Asha','Varsha','Mithili','Ashish']]
 let audio,enabled=true,first,pairs,phase,deadline,tick
-function note(freq){
+let points,streak,bonus,best=0,master,music,step,nextBeat
+try{best=Number(localStorage.getItem('nslBest'))||0}catch{}
+function note(freq,delay=0,volume=.075,length=.24,type='sine'){
  if(!enabled||!window.AudioContext)return
- audio??=new AudioContext()
+ if(!audio){
+ audio=new AudioContext()
+ master=audio.createGain()
+ master.connect(audio.destination)
+ }
+ if(audio.state==='suspended')audio.resume()
+ const t=audio.currentTime+delay
  const o=audio.createOscillator(),g=audio.createGain()
+ o.type=type
  o.frequency.value=freq
- g.gain.value=.075
- g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.24)
- o.connect(g).connect(audio.destination)
- o.start()
- o.stop(audio.currentTime+.25)
+ g.gain.setValueAtTime(0,t)
+ g.gain.linearRampToValueAtTime(volume,t+.012)
+ g.gain.exponentialRampToValueAtTime(.0001,t+length)
+ o.connect(g).connect(master)
+ o.start(t)
+ o.stop(t+length+.01)
+}
+// Schedule eighth notes against the audio clock so card animation cannot change tempo.
+const tune=[76,79,81,0,79,76,72,0,74,0,79,81,83,0,79,74,
+ 76,81,84,0,83,81,76,0,77,76,74,0,72,0,74,0]
+const hz=n=>440*2**((n-69)/12)
+function playMusic(){
+ if(!audio||!enabled)return
+ const now=audio.currentTime
+ nextBeat=Math.max(nextBeat,now)
+ while(nextBeat<now+.12){
+ const delay=nextBeat-now, i=step%32, root=[48,43,45,41][Math.floor(i/8)]
+ if(tune[i])note(hz(tune[i]),delay,.034,.32,'triangle')
+ if(i%4===0)note(hz(root),delay,.053,.46)
+ if(i%4===2){
+ note(hz(root+19),delay,.023,.16,'triangle')
+ note(hz(root+24),delay,.018,.17)
+ }
+ step++
+ nextBeat+=.25
+ }
+}
+function celebrate(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ for(let i=0;i<54;i++){
+ const piece=document.createElement('i')
+ piece.style.cssText='position:fixed;pointer-events:none;z-index:4;width:8px;height:14px;top:-16px;left:'+Math.random()*100+'%;background:'+['#ffc328','#32a45b','#ff7142'][i%3]
+ document.body.append(piece)
+ piece.animate([{transform:'translateY(0)'},{transform:'translateY(110vh) rotate('+Math.random()*900+'deg)'}],{duration:1250+Math.random()*950,delay:Math.random()*450}).onfinish=()=>piece.remove()
+ }
 }
 $('sound').onclick=()=>{
  enabled=!enabled
+ if(master)master.gain.value=enabled?1:0
  $('sound').setAttribute('aria-pressed',enabled)
  $('waves').style.display=enabled?'':'none'
  note(600)
@@ -101,6 +161,9 @@ function reveal(btn,on){
 }
 function start(){
  note(440)
+ step=nextBeat=points=streak=bonus=0
+ $('points').textContent='★ 0 pts'
+ music=setInterval(playMusic,50)
  $('cover').hidden=true
  $('game').hidden=false
  $('board').replaceChildren()
@@ -150,17 +213,25 @@ function choose(b){
  const a=first
  first=null
  if(a.key===b.key){
- note(820)
+ const gain=100+25*streak++
+ points+=gain
+ $('points').textContent='★ '+points+' pts'
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+ $('points').animate([{transform:'scale(1)'},{transform:'scale(1.2)'},{transform:'scale(1)'}],350)
+ ;[0,4,7].forEach((n,i)=>note(hz(69+streak+n),i*.08,.07,.32))
  for(const card of [a,b])card.classList.add('done')
  $('score').textContent=++pairs+' / 6 pairs'
- $('hint').textContent=names[0][b.key]+' + '+names[1][b.key]+' ✓'
+ $('hint').textContent='+'+gain+' pts  •  '+(streak>1?streak+' in a row!':names[0][b.key]+' + '+names[1][b.key])
  if(pairs===6){
  phase='won'
+ bonus=5*Math.max(0,Math.floor((deadline-performance.now())/1000))
+ clearInterval(music)
  clearInterval(tick)
  setTimeout(()=>finish(true),850)
  }
  }else{
  phase='wait'
+ streak=0
  note(190)
  $('hint').textContent='Try a different pair'
  setTimeout(()=>{
@@ -174,13 +245,25 @@ function choose(b){
 }
 function finish(win){
  clearInterval(tick)
+ clearInterval(music)
  phase='end'
- note(win?1040:240)
+ if(win){
+ celebrate()
+ ;[72,76,79,84,81,84].forEach((n,i)=>note(hz(n),i*.12,.09,.52,'triangle'))
+ }else note(240)
+ const total=points+bonus,record=total>best
+ if(record){
+ best=total
+ try{localStorage.setItem('nslBest',String(best))}catch{}
+ }
+ $('cover').classList.add('finished')
+ $('result').hidden=false
+ $('result').textContent=total+' pts'
  $('game').hidden=true
  $('cover').hidden=false
  $('tag').textContent=pairs+' of 6 pairs matched'
  $('title').textContent=win?'Perfect match!':'Time’s up!'
- $('copy').textContent=win?'You matched every crop to its seed pack.':'Look for the crop photo on each pack and try again.'
+ $('copy').textContent=(win?points+' from matches + '+bonus+' time bonus':'Match all six for a time bonus')+' · '+(record?'New best!':'Best: '+best+' pts')
  $('rules').hidden=$('start').hidden=true
  $('visit').hidden=$('again').hidden=false
  $('again').focus({preventScroll:true})
