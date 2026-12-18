@@ -63,5 +63,6 @@ function rewards(host,game,score,summary,ids){
  else save.click()
  }catch(e){if(e.name!=='AbortError')save.click()}
  }
- host.replaceChildren(card,share,save)
+ if(window.__META_PLAYABLE__)host.replaceChildren(card)
+ else host.replaceChildren(card,share,save)
 }
