@@ -2,7 +2,7 @@
 
 Open index.html directly or serve this folder as a static site. Run node build.cjs to regenerate the offline nsl_playable.html after changing the source or assets. The ZIP contains the standalone game as index.html.
 
-The five-second preview precedes a 60-second round. Choose a crop and a pack in either order. Choosing another card of the same type changes the selection. The end screen links to the Nuziveedu Seeds homepage.
+All 12 cards shuffle together and have identical plain green backs. After a five-second preview, flip any two cards at a time. Match each crop with its seed pack within 60 seconds. The end screen links to the Nuziveedu Seeds homepage.
 
 ## Image sources
 
