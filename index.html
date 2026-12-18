@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seed Match | Nuziveedu Seeds</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#123e2c;color:#123e2c;font:600 16px system-ui,sans-serif;text-align:center}
+body:before{content:"";position:fixed;inset:0;background:linear-gradient(#123e2cb5,#123e2cee),url(assets/c0.webp) center/cover;z-index:-1}
+main{margin:auto;width:min(100%,580px);min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#fffbee;overflow:hidden}
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 5%;width:100%}
+header img{height:clamp(44px,8svh,74px)}
+button,a{cursor:pointer;color:inherit;font:inherit;border:0;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:4px solid #2982ff}
+header button{background:#e8eedb;border-radius:50%;width:40px;height:40px}
+svg{width:24px;vertical-align:middle}
+[hidden]{display:none!important}
+section{width:100%}
+#cover{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+h1{font:bold clamp(43px,min(14vw,9svh),78px)/1 Georgia;letter-spacing:-.06em;margin:0}
+small{display:block;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8e5312;margin:10px 0}
+p{margin:12px auto 20px;line-height:1.45;max-width:310px;padding:0 10px}
+.hero{width:100%;height:clamp(150px,35svh,360px);background:linear-gradient(#102b1722,#092b1866),url(assets/c0.webp) center 73%/cover;border-radius:50% 50% 0 0 / 24% 24% 0 0;display:flex;align-items:center;justify-content:center;margin-top:5svh}
+.hero img{height:85%;max-width:39%;object-fit:contain;filter:drop-shadow(0 9px 7px #13260466);transform:translateY(-19%);z-index:1}
+.hero img:first-child,.hero img:last-child{height:71%;margin:0 -8%;transform:rotate(-14deg);z-index:0}
+.hero img:last-child{transform:rotate(14deg)}
+footer{background:#10462e;color:white;width:100%;padding:22px 0;flex:1;display:grid;align-content:center;justify-items:center;gap:15px;font-size:14px}
+.action{background:#ffcd46;color:#163b22;box-shadow:0 4px #cf8921;border-radius:40px;padding:14px 36px;font-size:19px;font-weight:800;text-decoration:none;min-width:225px}
+.action:active{transform:translateY(3px)}
+footer button:not(.action){background:none;text-decoration:underline;padding:8px}
+#game{padding:0 4% 12px}
+.stats{display:flex;justify-content:space-between;font-weight:800;font-variant-numeric:tabular-nums}
+.track{background:#e7e6ce;height:6px;margin:9px 0;border-radius:6px;overflow:hidden}
+#bar{background:#25854a;height:100%;transform-origin:left}
+#hint{font-size:14px;height:25px}
+#board{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:clamp(85px,min(32vw,calc((100svh - 205px)/4)),170px);gap:8px}
+.card{position:relative;background:none;padding:0;perspective:600px}
+.card span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:13px;backface-visibility:hidden;transition:transform .28s;box-shadow:0 3px 0 #15351b29;overflow:hidden}
+.back{background:radial-gradient(ellipse at top,#338657,#105133);color:white;letter-spacing:1.5px;text-transform:uppercase;font-size:10px;gap:5px;outline:1px solid #ffffff52;outline-offset:-5px}
+.back svg{width:38%;max-width:54px}
+.pack .back{background:radial-gradient(ellipse at top,#ffdf77,#eaa02d);color:#57320c}
+.front{background:white;transform:rotateY(180deg);border:2px solid #dedac2;font-size:clamp(11px,3vw,15px)}
+.front img{width:100%;height:0;flex:1;object-fit:cover}
+.pack img{object-fit:contain;padding:3px}
+b{line-height:22px}
+.open .front{transform:none}
+.open .back{transform:rotateY(-180deg)}
+.done .front{border-color:#289349;background:#def5d6}
+.done .front:after{content:"✓";position:absolute;right:3px;top:3px;background:#16763c;color:white;width:21px;border-radius:50%;line-height:21px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header><img src="assets/logo.webp" alt="Nuziveedu Seeds"><button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button></header>
+<section id="cover">
+<small id="tag">Nuziveedu Seeds</small>
+<h1 id="title">Seed Match</h1>
+<p id="copy">Remember the cards. Match each crop to its seed pack before time runs out.</p>
+<div class="hero"><img src="assets/p2.webp" alt="Asha"><img src="assets/p0.webp" alt="NPH-X4"><img src="assets/p1.webp" alt="Kranthi"></div>
+<footer><div id="rules">6 pairs &nbsp; • &nbsp; 60 seconds</div>
+<button class="action" id="start">Play now &nbsp; →</button>
+<a id="visit" hidden class="action" href="https://nuziveeduseeds.com/" target="_blank" rel="noopener">Explore seeds ↗</a>
+<button hidden id="again">Play again</button></footer>
+</section>
+<section id="game" hidden>
+<div class="stats"><div id="score"></div><div id="time"></div></div>
+<div class="track"><div id="bar"></div></div>
+<div id="hint" role="status"></div>
+<div id="board"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const names=[['Paddy','Maize','Cotton','Chilli','Tomato','Cabbage'],['NPH-X4','Kranthi','Asha','Varsha','Mithili','Ashish']]
+const icons=['M24 41V24Q6 25 6 8Q24 8 24 24Q24 5 42 5Q42 23 24 24M12 41H36','M10 5H38L36 24L38 43H10L12 24ZM11 11H37M11 37H37M24 31Q12 20 24 16Q36 20 24 31Z']
+let audio,enabled=true,first,pairs,phase,deadline,tick
+function note(freq){
+ if(!enabled||!window.AudioContext)return
+ audio??=new AudioContext()
+ const o=audio.createOscillator(),g=audio.createGain()
+ o.frequency.value=freq
+ g.gain.value=.075
+ g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.24)
+ o.connect(g).connect(audio.destination)
+ o.start()
+ o.stop(audio.currentTime+.25)
+}
+$('sound').onclick=()=>{
+ enabled=!enabled
+ $('sound').setAttribute('aria-pressed',enabled)
+ $('waves').style.display=enabled?'':'none'
+ note(600)
+}
+function shuffle(){
+ const a=[0,1,2,3,4,5]
+ for(let i=5;i;i--){
+ const j=Math.floor(Math.random()*(i+1))
+ ;[a[i],a[j]]=[a[j],a[i]]
+ }
+ return a
+}
+function reveal(btn,on){
+ btn.classList.toggle('open',on)
+ btn.setAttribute('aria-label',(btn.kind?'Seed pack':'Crop')+' '+(on?names[btn.kind][btn.key]:btn.pos))
+}
+function start(){
+ note(440)
+ $('cover').hidden=true
+ $('game').hidden=false
+ $('board').replaceChildren()
+ pairs=0
+ first=null
+ phase='peek'
+ $('score').textContent='0 / 6 pairs'
+ $('hint').textContent='Memorise the crops and packs!'
+ for(const kind of [0,1])shuffle().forEach((key,i)=>{
+ const btn=document.createElement('button')
+ Object.assign(btn,{kind,key,pos:i+1,className:'card'+(kind?' pack':'')})
+ btn.innerHTML='<span class="back"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[kind]+'"/></svg>'+(kind?'Seed pack':'Crop')+'</span><span class="front"><img alt="" src="assets/'+(kind?'p':'c')+key+'.webp"><b>'+names[kind][key]+'</b></span>'
+ reveal(btn,true)
+ btn.onclick=()=>choose(btn)
+ $('board').append(btn)
+ })
+ deadline=performance.now()+5000
+ tick=setInterval(update,50)
+ update()
+}
+function update(){
+ let left=Math.max(0,deadline-performance.now())
+ if(!left){
+ if(phase==='peek'){
+ for(const b of $('board').children)reveal(b,false)
+ phase='play'
+ $('hint').textContent='Flip a crop and a seed pack'
+ deadline=performance.now()+60000
+ left=60000
+ note(660)
+ }else return finish(false)
+ }
+ $('time').textContent=(phase==='peek'?'Preview ':'')+Math.ceil(left/1000)+'s'
+ $('bar').style.transform='scaleX('+left/(phase==='peek'?5000:60000)+')'
+ $('bar').style.background=phase!=='peek'&&left<10000?'#c43c21':''
+}
+function choose(b){
+ if(phase!=='play'||b.classList.contains('open'))return
+ if(performance.now()>=deadline)return finish(false)
+ reveal(b,true)
+ if(!first||first.kind===b.kind){
+ if(first)reveal(first,false)
+ first=b
+ note(390)
+ $('hint').textContent=b.kind?'Now find the crop':'Now find the seed pack'
+ return
+ }
+ const a=first
+ first=null
+ if(a.key===b.key){
+ note(820)
+ for(const card of [a,b])card.classList.add('done')
+ $('score').textContent=++pairs+' / 6 pairs'
+ $('hint').textContent=names[0][b.key]+' + '+names[1][b.key]+' ✓'
+ if(pairs===6){
+ phase='won'
+ clearInterval(tick)
+ setTimeout(()=>finish(true),850)
+ }
+ }else{
+ phase='wait'
+ note(190)
+ $('hint').textContent='Try a different pair'
+ setTimeout(()=>{
+ if(phase!=='wait')return
+ reveal(a,false)
+ reveal(b,false)
+ phase='play'
+ $('hint').textContent='Flip a crop and a seed pack'
+ },950)
+ }
+}
+function finish(win){
+ clearInterval(tick)
+ phase='end'
+ note(win?1040:240)
+ $('game').hidden=true
+ $('cover').hidden=false
+ $('tag').textContent=pairs+' of 6 pairs matched'
+ $('title').textContent=win?'Perfect match!':'Time’s up!'
+ $('copy').textContent=win?'You matched every crop to its seed pack.':'Look for the crop photo on each pack and try again.'
+ $('rules').hidden=$('start').hidden=true
+ $('visit').hidden=$('again').hidden=false
+ $('again').focus({preventScroll:true})
+}
+$('start').onclick=$('again').onclick=start
+for(const k of ['p','c'])for(let i=0;i<6;i++)new Image().src='assets/'+k+i+'.webp'
+</script>
+</html>
