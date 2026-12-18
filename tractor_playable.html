@@ -121,6 +121,11 @@ const packs=benefits.map((entry,i)=>{
 })
 let mode='home',lane=0,x=0,time=0,life,score,found,coins,rows,message,until,last=0,hit=0
 let detector,stream,face,angle=0,neutral=0,seen=0,check=0,attempt=0
+const portrait=document.createElement('canvas')
+portrait.width=180
+portrait.height=200
+const portraitCtx=portrait.getContext('2d')
+let steady=0
 let audio,enabled=true
 function tone(f,d=.2,v=.06){
  if(!enabled||!audio)return
@@ -153,6 +158,8 @@ function release(){
  attempt++
  stream?.getTracks().forEach(t=>t.stop())
  stream=face=video.srcObject=null
+ portraitCtx.clearRect(0,0,180,200)
+ steady=0
  $('camera').disabled=false
 }
 function fallback(){
@@ -188,22 +195,51 @@ function tilt(a){
  if(Math.abs(a)>.16)return Math.sign(a)
  return lane
 }
-function track(now){
- if(!stream||now-check<60||video.readyState<2)return
- check=now
- const detection=detector.detectForVideo(video,now).detections[0]
- if(!detection){if(now-seen>400)face=null;return}
- const [l,r]=detection.keypoints.slice(0,2).sort((a,b)=>a.x-b.x)
- const roll=-Math.atan2((r.y-l.y)*video.videoHeight,(r.x-l.x)*video.videoWidth)
+function lockFace(source,eyes,now){
+ const [l,r]=eyes.slice(0,2).sort((a,b)=>a.x-b.x)
+ const w=source.videoWidth||source.width,h=source.videoHeight||source.height
+ const dx=(r.x-l.x)*w,dy=(r.y-l.y)*h
+ const gap=Math.hypot(dx,dy),roll=-Math.atan2(dy,dx)
+ const cx=(r.x+l.x)*w/2,cy=(r.y+l.y)*h/2
+ if(gap<20||Math.abs(roll)>.95||cx<gap||w-cx<gap||cy<gap*.8||h-cy<gap*1.32)return
+ // Keep both eyes level beneath the brim. Steering uses the uncorrected roll.
+ const blend=face&&Math.hypot(cx-face.cx,cy-face.cy)<gap*.1?.5:1
+ const mix=(key,value)=>face?face[key]+blend*(value-face[key]):value
+ face={cx:mix('cx',cx),cy:mix('cy',cy),gap:mix('gap',gap)}
+ portraitCtx.save()
+ portraitCtx.clearRect(0,0,180,200)
+ portraitCtx.translate(90,86)
+ const scale=72/face.gap
+ portraitCtx.scale(-scale,scale)
+ portraitCtx.rotate(roll)
+ portraitCtx.drawImage(source,-face.cx,-face.cy)
+ portraitCtx.restore()
  if(mode==='align'){
- neutral=roll
- angle=0
- mode='run'
+ if(Math.abs(roll)>.15||now-seen>220)steady=0
+ else{
+ neutral=steady?neutral*.8+roll*.2:roll
+ steady++
+ }
+ if(steady>=9){angle=0;mode='run'}
  }
  angle=.55*angle+.45*(roll-neutral)
- lane=tilt(angle)
- face=detection.boundingBox
+ if(mode==='run')lane=tilt(angle)
  seen=now
+}
+function track(now){
+ if(!stream||now-check<45)return
+ check=now
+ if(video.readyState>=2){
+ const list=detector.detectForVideo(video,now).detections
+ const distance=d=>{
+ const box=d.boundingBox
+ return Math.hypot(box.originX+box.width/2-(face?.cx??video.videoWidth/2),
+ box.originY+box.height*.4-(face?.cy??video.videoHeight/2))
+ }
+ const candidate=list.sort((a,b)=>distance(a)-distance(b))[0]
+ if(candidate&&(!face||distance(candidate)<face.gap*1.5))lockFace(video,candidate.keypoints,now)
+ }
+ if(now-seen>350){face=null;steady=0;mode='align'}
 }
 function start(){
  $('home').hidden=$('end').hidden=true
@@ -351,13 +387,15 @@ function tractor(){
  c.translate(0,-119)
  oval(0,0,40,44,'#4d301f')
  oval(0,1,36,40,'#dc9051')
- if(face&&stream&&video.readyState>=2){
+ if(face&&stream){
  c.save()
  c.beginPath();c.ellipse(0,0,37,41,0,0,7);c.clip()
- c.scale(-1,1)
- const {originX:a,originY:b,width:w,height:h}=face
- c.drawImage(video,a-.08*w,b-.11*h,w*1.16,h*1.22,-39,-44,78,88)
+ c.drawImage(portrait,-40.5,-45,81,90)
  c.restore()
+ }else if(stream){
+ oval(0,0,37,41,'#214837')
+ oval(0,-4,13,14,'#cce4bf')
+ oval(0,25,24,13,'#cce4bf')
  }else{
  for(const d of [-1,1]){
  oval(13*d,-1,4,6,'#321f1b')
@@ -428,7 +466,7 @@ function frame(now){
  if(mode!=='paused'&&stream){
  try{track(now)}catch{release();mode='run';message='Tracking stopped. Tap a lane.';until=time+3}
  }
- const lost=stream&&!face
+ const lost=mode==='align'
  if(mode==='run'&&!lost){
  time+=dt
  x+=(lane*108-x)*(1-Math.exp(-14*dt))
@@ -449,12 +487,12 @@ function frame(now){
  if(hit>0){rect(0,0,400,760,'#ff282842');hit-=dt}
  if(time<0||mode==='paused'||lost){
  rect(28,412,344,109,'#113e30f2',20)
- text(mode==='paused'?'Paused':lost?'Face the camera':Math.ceil(-time),200,461,34)
+ text(mode==='paused'?'Paused':lost?(face?'Hold still':'Face the camera'):Math.ceil(-time),200,461,34)
  text(mode==='paused'?'Tap ▶ to resume':lost?'Look straight or tap for touch controls':stream?'Tilt left • Straight • Tilt right':'Tap left, centre or right',200,496,16)
  }
  $('pts').textContent=score+' pts · '+found.size+'/6 packs'
  $('life').textContent='♥'.repeat(life)+'  '+Math.max(0,Math.ceil(rows.at(-1).at-Math.max(0,time)))+'s'
- $('msg').textContent=time<until?message:stream?'Tilt to steer · Tap for touch mode':'Choose a lane · '+coins.size+' / 6 USPs'
+ $('msg').textContent=lost?'Centre your face and look straight':stream&&time<0?'Face locked ✓':time<until?message:stream?'Tilt to steer · Tap for touch mode':'Choose a lane · '+coins.size+' / 6 USPs'
 }
 requestAnimationFrame(frame)
 
