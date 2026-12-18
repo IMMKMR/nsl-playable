@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tractor Rush | Nuziveedu Seeds</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#092f24;color:#113d29;text-align:center;font:600 15px system-ui}
+main{width:min(100%,54svh);height:100svh;margin:auto;position:relative;background:#fffbea}
+#field{width:100%;height:100%;display:block;touch-action:none}
+section{position:absolute;inset:0;overflow:auto;background:#fffbea;padding:12px;display:flex;flex-direction:column;align-items:center;gap:10px}
+[hidden]{display:none!important}
+h1{font:bold min(6svh,11vw)/1 Georgia;letter-spacing:-.05em;margin:0}
+button,a{border:0;color:inherit;cursor:pointer;font:inherit}
+button{border-radius:40px;padding:12px 22px;background:#ffcd46;font-weight:800;box-shadow:0 3px #c89017}
+#home{background:transparent;pointer-events:none;justify-content:space-between;padding:0}
+#home>*{pointer-events:auto}
+#intro{width:100%;padding:12px 0 5px}
+#intro img{height:7svh}
+#menu{width:100%;background:#103e2df7;color:white;border-radius:24px 24px 0 0;padding:14px 12px;display:grid;gap:9px;justify-items:center;font-size:clamp(12px,1.9svh,16px)}
+#menu button{color:#133924;width:88%;font-size:16px}
+#menu #touch{background:#fffbea;box-shadow:none}
+#menu small{color:#ffdf86}
+#hud{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:10px;background:#103e2d;color:white;font-size:clamp(12px,2svh,18px)}
+#hud button{padding:7px 11px;color:#103e2d}
+#msg{position:absolute;top:12%;width:100%;pointer-events:none;font-size:clamp(13px,2.3svh,20px);text-shadow:0 1px white}
+#end{justify-content:safe center}
+#prize{width:100%}
+#prize button{max-width:100%}
+#packs img{height:6svh;margin:0 2px}
+@media(max-height:650px){
+ main{width:min(100%,max(320px,54svh))}
+ #menu{gap:6px;padding:8px}
+ #menu button{padding:8px}
+ #packs{display:none}
+}
+@media(max-height:480px){#home{overflow:auto;justify-content:start}#intro{background:#fffbea}}
+</style>
+<main>
+<canvas id="field" width="800" height="1520" aria-label="Three lanes. Tap a lane or use left and right arrows."></canvas>
+<div id="hud" hidden><span id="pts"></span><span id="life"></span><button id="mute">♫ On</button><button id="pause">Ⅱ</button></div>
+<div id="msg" role="status"></div>
+<section id="home">
+<div id="intro"><img src="assets/logo.webp" alt="Nuziveedu Seeds"><h1>Tractor Rush</h1></div>
+<div id="menu">
+<div id="packs"></div>
+<div>Collect all 6 packs. Grab gold USP coins.<br>Dodge wilted crops and disease. Three hits end the ride.</div>
+<button id="camera">Play with head tilt</button>
+<small id="status">Your face appears on the farmer. Camera stays on this device.</small>
+<button id="touch">Play with touch or keys</button>
+<a href="index.html">Seed Match →</a>
+</div>
+</section>
+<section id="end" hidden><h1 id="outcome"></h1><div id="why"></div><div id="prize"></div><button id="again">Ride again ↻</button><a href="index.html">Play Seed Match</a></section>
+<video id="video" playsinline muted hidden></video>
+</main>
+<script src="rewards.js"></script>
+<script src="tractor.js"></script>
+</html>

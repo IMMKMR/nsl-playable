@@ -49,9 +49,19 @@ b{line-height:22px}
 .stats{align-items:center;font-size:clamp(13px,4vw,17px)}
 #result{font-size:min(12vw,7svh);font-weight:900;line-height:1.1;color:#137244}
 #cover.finished h1{font-size:min(11vw,6svh)}
-.finished .hero{height:27svh;margin-top:3svh}
+.finished .hero,.finished #result,.finished #tag{display:none}
+#prize{width:94%}
+#switch{font-size:14px;color:white}
 .finished p{font-size:14px;margin:8px auto 16px}
 .finished footer{gap:9px;padding:14px 0}
+@media(max-height:740px){
+ main:has(.finished:not([hidden])) header{display:none}
+ #cover.finished{padding-top:10px}
+ #cover.finished p{margin:4px auto}
+ .finished #prize canvas{max-width:min(90vw,51svh)!important}
+ .finished footer{gap:6px;padding:9px 0}
+ .finished #switch{order:1}
+}
 .finished #again{order:-1}
 #visit{color:white;padding:6px}
 @media(max-height:700px){
@@ -74,7 +84,9 @@ b{line-height:22px}
 <div id="result" hidden></div>
 <p id="copy">Match each crop to its seed pack for 100 points. Keep a streak going to earn more!</p>
 <div class="hero"><img src="assets/p2.webp" alt="Asha"><img src="assets/p0.webp" alt="NPH-X4"><img src="assets/p1.webp" alt="Kranthi"></div>
+<div id="prize"></div>
 <footer><div id="rules">6 pairs &nbsp; • &nbsp; 60 seconds</div>
+<a id="switch" href="tractor.html">Play Tractor Rush →</a>
 <button class="action" id="start">Play now &nbsp; →</button>
 <a id="visit" hidden href="https://nuziveeduseeds.com/" target="_blank" rel="noopener">Explore seeds ↗</a>
 <button hidden class="action" id="again">Play again ↻</button></footer>
@@ -86,6 +98,7 @@ b{line-height:22px}
 <div id="board"></div>
 </section>
 </main>
+<script src="rewards.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const names=[['Paddy','Maize','Cotton','Chilli','Tomato','Cabbage'],['NPH-X4','Kranthi','Asha','Varsha','Mithili','Ashish']]
@@ -177,6 +190,7 @@ function start(){
  Object.assign(btn,{kind,key,pos:i+1,className:'card'+(kind?' pack':'')})
  btn.innerHTML='<span class="back"></span><span class="front" aria-hidden="true"><img alt="" src="assets/'+(kind?'p':'c')+key+'.webp"><b>'+names[kind][key]+'</b></span>'
  reveal(btn,true)
+ if(kind)btn.querySelector('img').dataset.pack=key
  btn.onclick=()=>choose(btn)
  $('board').append(btn)
  })
@@ -257,6 +271,7 @@ function finish(win){
  try{localStorage.setItem('nslBest',String(best))}catch{}
  }
  $('cover').classList.add('finished')
+ rewards($('prize'),'Seed Match',total,pairs+' / 6 pairs   •   '+bonus+' time bonus',[...document.querySelectorAll('.done.pack')].map(b=>b.key))
  $('result').hidden=false
  $('result').textContent=total+' pts'
  $('game').hidden=true
